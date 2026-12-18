@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study tracker</title>
+<meta name="claude:search" content="A personal study tracker for a winter break and the start of a semester. Each day shows a timeline styled like a metro line, a checklist of planned tasks, hour logging with a focus timer, DSA and gym counters, contest reminders and a short daily log. A plan view lists every day as a station on one route, with stats and a to-do list. Also called a habit tracker, study planner or daily schedule.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mut:light-dark(#5b6470,#9aa4b2);--line:light-dark(#e5e7eb,#262d37);--card:light-dark(#f4f5f7,#161b22);--red:#e6261f;--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#00a05a,#25c27c);--life:light-dark(#c3c8cf,#3b4350)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}
+h2{font-size:22px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}
+.c-be{--c:var(--blue)}.c-dsa{--c:var(--red)}.c-gym{--c:var(--green)}.c-intern{--c:var(--amber)}.c-oth{--c:var(--ink)}.c-life{--c:var(--life)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-top:22px;padding-bottom:14px}
+.top .row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.top h1{font-size:clamp(32px,6vw,48px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;background:var(--card)}
+.chip b{font-size:18px}
+.route{position:relative;display:flex;justify-content:space-between;align-items:center;margin:18px 0 4px;padding:0 4px;height:44px}
+.route::before{content:"";position:absolute;left:14px;right:14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--red)}
+.st{position:relative;width:22px;height:22px;border-radius:50%;border:4px solid var(--red);background:var(--bg);padding:0;flex:none}
+.st.done{background:var(--red)}
+.st.today{width:32px;height:32px;border-color:var(--ink);box-shadow:0 0 0 4px var(--bg)}
+.st.sel{outline:3px solid var(--blue);outline-offset:3px}
+@media(max-width:480px){.st{width:16px;height:16px;border-width:3px}.st.today{width:24px;height:24px}}
+.route-lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+</style>
+<header class="wrap top">
+  <div class="row">
+    <div>
+      <p class="mut" id="kicker" style="margin:0 0 4px;font-weight:600">Winter break plan · 19 Dec – 3 Jan</p>
+      <h1 id="title">Your day</h1>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <nav class="route" id="route" aria-label="Days of the break"></nav>
+  <div class="route-lab"><span>Sat 19 Dec</span><span>College starts Mon 4 Jan</span></div>
+</header>
+
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;min-height:48px;padding:0 16px;border:0;background:none;font-weight:700;color:var(--mut);border-bottom:4px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.status{margin-left:auto;align-self:center;font-size:13px;color:var(--mut);white-space:nowrap;padding-left:12px}
+.status::before{content:"●";color:var(--life);margin-right:6px}
+.status.ok::before{content:"●";color:var(--green);margin-right:6px}
+.status.warn::before{content:"●";color:var(--amber);margin-right:6px}
+@media(max-width:520px){.tabs button{padding:0 11px}.status{font-size:0;padding-left:6px}.status::before{font-size:16px;margin:0!important}}
+</style>
+<div class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" data-tab="today" aria-selected="true">Today</button>
+  <button role="tab" data-tab="plan" aria-selected="false">Plan</button>
+  <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
+  <button role="tab" data-tab="todo" aria-selected="false">To-do</button>
+  <span class="status" id="status">Loading…</span>
+</div></div>
+
+<style>
+main{padding:20px 0 60px}
+.view[hidden]{display:none}
+.bar-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
+.nav{display:inline-flex;align-items:center;gap:4px}
+.icon{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;font-size:20px;line-height:1}
+.dlabel{font-weight:800;font-size:18px;min-width:9.5em;text-align:center}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:none;font-weight:700;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lab{font-size:13px;color:var(--mut);font-weight:700;margin-right:6px}
+.grp{display:inline-flex;align-items:center}
+.today-grid{display:grid;gap:28px}
+@media(min-width:900px){.today-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px}}
+.sec{margin-bottom:28px}
+.sec h2{margin-bottom:12px}
+.sec .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+.sec .hd h2{margin:0}
+.banner{border-radius:14px;padding:14px 16px;background:var(--card);margin-bottom:16px;font-weight:600}
+.banner.min{background:var(--amber);color:#1a1300}
+</style>
+<main class="wrap">
+
+<section class="view" id="v-today">
+  <div class="bar-ctl">
+    <div class="nav">
+      <button class="icon" data-act="prev" aria-label="Previous day">‹</button>
+      <span class="dlabel" id="dlabel"></span>
+      <button class="icon" data-act="next" aria-label="Next day">›</button>
+    </div>
+    <div class="grp"><span class="lab">Day</span><div class="seg" id="segMode"></div></div>
+    <div class="grp"><span class="lab">Gym</span><div class="seg" id="segGym"></div></div>
+    <div class="grp"><span class="lab">Internship</span><div class="seg" id="segIntern"></div></div>
+  </div>
+  <div id="banner"></div>
+
+  <div class="today-grid">
+    <style>
+    .tl{list-style:none;margin:0;padding:0}
+    .tl li{display:grid;grid-template-columns:52px 30px minmax(0,1fr);min-height:54px}
+    .tl time{font-size:14px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;padding-top:1px}
+    .tl .rail{position:relative}
+    .tl .rail::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:6px;background:var(--c)}
+    .tl li:last-child .rail::before{bottom:auto;height:12px}
+    .tl .rail::after{content:"";position:absolute;left:5px;top:2px;width:20px;height:20px;border-radius:50%;border:4px solid var(--c);background:var(--bg)}
+    .tl .what{padding:0 0 14px 6px}
+    .tl .what b{display:block;font-weight:700;line-height:1.3}
+    .tl .what small{color:var(--mut);font-size:13px}
+    .tl li.past{opacity:.45}
+    .tl li.now .rail::after{background:var(--c);box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--c)}
+    .tl li.now .what b{font-size:18px}
+    .pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;font-weight:800;vertical-align:2px}
+    </style>
+    <div class="sec">
+      <div class="hd"><h2>Timeline</h2><span class="mut" id="tlsum"></span></div>
+      <ol class="tl" id="tl"></ol>
+    </div>
+
+    <div>
+      <style>
+      .tasks{list-style:none;margin:0;padding:0}
+      .tasks li{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+      .tasks input[type=checkbox]{width:24px;height:24px;margin:1px 0 0;accent-color:var(--red);flex:none}
+      .tasks label{flex:1;cursor:pointer}
+      .tasks li.done label{color:var(--mut);text-decoration:line-through}
+      .tasks .x{border:0;background:none;color:var(--mut);font-size:20px;width:36px;height:36px;flex:none}
+      .add{display:flex;gap:8px;margin-top:10px}
+      .add input{flex:1;min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+      .btn{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700}
+      .btn.ghost{background:none;color:var(--ink)}
+      .prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+      .prog i{display:block;height:100%;background:var(--red)}
+      </style>
+      <div class="sec">
+        <div class="hd"><h2 id="taskTitle">Tasks</h2><span class="mut" id="taskCount"></span></div>
+        <div class="prog"><i id="taskBar" style="width:0"></i></div>
+        <ul class="tasks" id="tasks"></ul>
+        <form class="add" id="taskForm"><input id="taskIn" placeholder="Add your own task for this day" aria-label="New task"><button class="btn">Add</button></form>
+      </div>
+
+      <style>
+      .hrs{display:grid;gap:16px}
+      .hr .top2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+      .hr .nm{font-weight:700;display:flex;align-items:center;gap:8px}
+      .hr .nm::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c)}
+      .hr .val{font-variant-numeric:tabular-nums;color:var(--mut);font-size:15px}
+      .hr .val b{color:var(--ink)}
+      .hr .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 8px}
+      .hr .bar i{display:block;height:100%;background:var(--c);transition:width .3s}
+      .hr .bs{display:flex;gap:8px;flex-wrap:wrap}
+      .sm{min-height:40px;min-width:56px;padding:0 12px;border-radius:999px;border:2px solid var(--line);background:none;font-weight:700}
+      .timer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-radius:14px;background:var(--card);padding:12px 14px;margin-top:4px}
+      .timer .clock{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2em}
+      .counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+      .ctr{border-radius:14px;background:var(--card);padding:12px 14px}
+      .ctr .k{font-size:13px;color:var(--mut);font-weight:700}
+      .ctr .v{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+      .ctr .n{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+      .tog{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:none;font-weight:700}
+      .tog[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+      </style>
+      <div class="sec">
+        <div class="hd"><h2>Hours</h2><span class="mut" id="hrsum"></span></div>
+        <div class="hrs" id="hrs"></div>
+        <div class="timer" id="timer"></div>
+        <div class="counters" id="ctrs"></div>
+      </div>
+
+      <style>
+      .log{display:grid;gap:14px}
+      .log label{font-weight:700;font-size:14px}
+      .log textarea{display:block;width:100%;margin-top:6px;min-height:76px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:16px;resize:vertical}
+      </style>
+      <div class="sec">
+        <div class="hd"><h2>Daily log</h2><span class="mut" id="logSaved"></span></div>
+        <div class="log">
+          <label>What I learned today<textarea id="logL" data-k="l" placeholder="2–3 lines, in your own words"></textarea></label>
+          <label>Stuck on / questions<textarea id="logS" data-k="s"></textarea></label>
+          <label>Tomorrow's first task<textarea id="logT" data-k="t"></textarea></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.wk{margin-bottom:28px}
+.wk h2{margin-bottom:4px}
+.wk > p{margin:0 0 14px}
+.days{list-style:none;margin:0;padding:0}
+.days li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:start;padding-bottom:16px}
+.days li::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:8px;background:var(--wc)}
+.days li:last-child::before{bottom:auto;height:16px}
+.days .dot{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;border:5px solid var(--wc);background:var(--bg)}
+.days li.full .dot{background:var(--wc)}
+.days li.today .dot{border-color:var(--ink);box-shadow:0 0 0 4px var(--bg)}
+.days button.card{all:unset;cursor:pointer;display:block;border-radius:14px;padding:10px 14px;background:var(--card)}
+.days button.card:focus-visible{outline:3px solid var(--blue)}
+.days .dt{font-size:13px;color:var(--mut);font-weight:700}
+.days .tt{font-weight:800;font-size:17px;line-height:1.25}
+.days .meta{font-size:13px;color:var(--mut);margin-top:4px}
+.days .pct{font-weight:800;font-variant-numeric:tabular-nums;padding-top:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;font-weight:800;margin-right:4px}
+.next{border-radius:16px;background:var(--blue);color:#fff;padding:18px 20px}
+.next h2{margin-bottom:6px}
+.next p{margin:0}
+</style>
+<section class="view" id="v-plan" hidden>
+  <div id="plan"></div>
+  <div class="next">
+    <h2>From Mon 4 Jan: the semester</h2>
+    <p>When you get your college timetable and academic calendar, send them to Claude in the same chat. The semester plan gets added here, built around your classes.</p>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:28px}
+.kpi{border-radius:16px;background:var(--card);padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--mut);font-weight:700}
+.kpi .n{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:13px;color:var(--mut)}
+.chart{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px;align-items:end;height:220px;border-bottom:2px solid var(--ink);position:relative}
+.col{display:flex;flex-direction:column-reverse;height:100%;gap:2px}
+.col i{display:block;border-radius:3px;background:var(--c)}
+.xl{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
+.goal{position:absolute;left:0;right:0;border-top:2px dashed var(--mut)}
+.goal span{position:absolute;right:0;top:-20px;font-size:12px;color:var(--mut);background:var(--bg);padding:0 4px}
+.key{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:14px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key span::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c)}
+</style>
+<section class="view" id="v-stats" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="sec">
+    <div class="hd"><h2>Hours per day</h2><span class="mut">Logged hours, 19 Dec – 3 Jan</span></div>
+    <div class="chart" id="chart"></div>
+    <div class="xl" id="xl"></div>
+    <div class="key"><span class="c-be">Backend / AI</span><span class="c-dsa">DSA</span><span class="c-oth">SQL, notes, review</span></div>
+  </div>
+</section>
+
+<style>
+.todo-list{list-style:none;margin:16px 0 0;padding:0}
+.todo-list li{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.todo-list input{width:24px;height:24px;margin:1px 0 0;accent-color:var(--red);flex:none}
+.todo-list label{flex:1;cursor:pointer}
+.todo-list li.done label{color:var(--mut);text-decoration:line-through}
+.todo-list .x{border:0;background:none;color:var(--mut);font-size:20px;width:36px;height:36px;flex:none}
+</style>
+<section class="view" id="v-todo" hidden>
+  <div class="hd sec" style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0"><h2>To-do</h2><button class="btn ghost" data-act="cleardone">Clear done</button></div>
+  <form class="add" id="todoForm"><input id="todoIn" placeholder="Anything you need to remember" aria-label="New to-do"><button class="btn">Add</button></form>
+  <ul class="todo-list" id="todos"></ul>
+  <p class="mut" id="todoEmpty" hidden>Nothing here yet.</p>
+</section>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 40px;font-size:14px;color:var(--mut)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+.toast.on{opacity:1}
+</style>
+</main>
+<footer><div class="wrap">
+  <span id="foot">Your data syncs through your Claude account, so the same tracker works on your phone and laptop.</span>
+  <button class="btn ghost" data-act="backup">Copy backup</button>
+</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- plan data (edit here to change the plan) ---------- */
+const START = "2026-12-19", END = "2027-01-03";
+const WEEKS = [
+  {w:1, t:"Restart: TypeScript + Node", c:"var(--red)", p:"Two days to get going again, then TypeScript properly and how Node runs."},
+  {w:2, t:"Express, REST, validation, SQL", c:"var(--blue)", p:"Build a real REST API, then start SQL."},
+  {w:3, t:"Postgres from Node + P1 kickoff", c:"var(--green)", p:"Connect to Postgres safely, design P1, start auth."}
+];
+const PLAN = [
+  {d:"2026-12-19", w:1, t:"Restart: setup + first TypeScript", tasks:["Install Node.js LTS and check it with node -v","Total TypeScript beginner tutorial: clone it and do exercises 1–6","Write 3 lines: what TypeScript adds to JavaScript","DSA session (your plan)","LeetCode biweekly contest, 8 PM"]},
+  {d:"2026-12-20", w:1, t:"Obsidian + unions and narrowing", tasks:["LeetCode weekly contest, 8 AM, then upsolve one problem","Obsidian setup: install, open the vault, connect the folder to Claude","TS tutorial: unions, narrowing, optional properties, arrays and objects","Concept note: TypeScript narrowing","First weekly review"]},
+  {d:"2026-12-21", w:1, t:"Functions, generics, strict mode", tasks:["TS: typing functions, generics basics, type vs interface","Finish the beginner tutorial","Rewrite one old JS file in TypeScript with strict: true and fix every error","DSA session (your plan)"]},
+  {d:"2026-12-22", w:1, t:"How Node actually runs", tasks:["Read the Node.js Learn intro and the event loop guide","TS script: read tasks.json with fs/promises and async/await, print stats","Concept note: Node event loop (draw it)","DSA session (your plan)"]},
+  {d:"2026-12-23", w:1, t:"A server with no framework", tasks:["Raw http server in TS: GET /tasks, POST /tasks with hand validation, 404s","Push it to GitHub: node-http-from-scratch","Watch Hussein Nasser's backend fundamentals video, note 5 new topics","DSA session (your plan)"]},
+  {d:"2026-12-24", w:1, t:"Express + middleware", tasks:["New Express + TypeScript project, strict mode, tsx for dev","Port the raw server to Express and compare","Understand middleware order and express.json()","Resume check: can you explain types, unions, generics, narrowing? Decide on TS","DSA session (your plan)"]},
+  {d:"2026-12-25", w:2, t:"REST design + errors (light day)", tasks:["REST: resources, methods, status codes, pagination","Central error-handling middleware","Node Best Practices: project structure and error handling sections","DSA session (your plan)"]},
+  {d:"2026-12-26", w:2, t:"Validation + the Tasks API", tasks:["Zod: schemas, validate req.body, z.infer types","Add .env and .env.example; validate env with Zod","Build the Tasks API (in memory): CRUD, pagination, filter, proper errors","README with 3 design decisions, push to GitHub","DSA session (your plan)"]},
+  {d:"2026-12-27", w:2, t:"SQL day 1", tasks:["LeetCode weekly contest, 8 AM, then upsolve","Install PostgreSQL (or use Neon) and connect with psql","Postgres tutorial: SELECT, WHERE, JOINs, GROUP BY","LeetCode SQL 50: first 8","Weekly review"]},
+  {d:"2026-12-28", w:2, t:"SQL day 2", tasks:["Constraints, indexes, normalization recap","LeetCode SQL 50: next 7","Concept note: SQL indexes","DSA session (your plan)"]},
+  {d:"2026-12-29", w:3, t:"Postgres from Node", tasks:["node-postgres: connection pool and parameterised queries","Move the Tasks API to Postgres with raw SQL","Concept note: SQL injection (one bad example, one safe one)","DSA session (your plan)"]},
+  {d:"2026-12-30", w:3, t:"Transactions + P1 schema", tasks:["Transactions (BEGIN / COMMIT / ROLLBACK) and what migrations are","Design the P1 schema: users, subjects, attendance, tasks, hour logs","Decision note: how to store attendance","LeetCode SQL 50: 5 more","DSA session (your plan)"]},
+  {d:"2026-12-31", w:3, t:"ORM (light day)", tasks:["Pick Prisma or Drizzle; follow the current official docs","Recreate the P1 schema with a migration and read the SQL it makes","DSA session (your plan)"]},
+  {d:"2027-01-01", w:3, t:"New Year: minimum day", tasks:["45 minutes of DSA","Daily log"]},
+  {d:"2027-01-02", w:3, t:"P1 skeleton + auth", tasks:["Repo semester-tracker-api: structure, ESLint, Prettier, .env.example","Subjects CRUD on Postgres","Hash passwords; register and login returning a JWT","Concept note: JWT vs sessions","DSA session (your plan)","LeetCode biweekly contest, 8 PM"]},
+  {d:"2027-01-03", w:3, t:"Auth middleware + college prep", tasks:["LeetCode weekly contest, 8 AM, then upsolve","Auth middleware: each user sees only their own data","Weekly review + plan the first college week","Send Claude your timetable when you get it"]}
+];
+const DATES = PLAN.map(p => p.d);
+const CATS = {be:"Backend / AI", dsa:"DSA", oth:"SQL, notes, review"};
+const MIN_TARGET = {be:60, dsa:45, oth:10};
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const parse = d => { const [y,m,dd] = d.split("-").map(Number); return new Date(y, m-1, dd); };
+const fmt = dt => dt.getFullYear()+"-"+pad(dt.getMonth()+1)+"-"+pad(dt.getDate());
+const addDays = (d, n) => { const x = parse(d); x.setDate(x.getDate()+n); return fmt(x); };
+const dow = d => parse(d).getDay();
+const DN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const nice = d => { const x = parse(d); return DN[x.getDay()]+" "+x.getDate()+" "+MN[x.getMonth()]; };
+const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+const fm = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m/60), r = m%60; return h ? (r ? h+"h "+r+"m" : h+"h") : r+"m"; };
+const clone = o => JSON.parse(JSON.stringify(o));
+/* the day changes at 4 AM, since you sleep around 1 */
+const effToday = () => { const n = new Date(); if (n.getHours() < 4) n.setDate(n.getDate()-1); return fmt(n); };
+const clamp = d => d < START ? START : d > END ? END : d;
+const biweekly = d => dow(d) === 6 && ((parse(d) - parse(START)) / 864e5) % 14 === 0;
+
+/* ---------- state ---------- */
+const S = {days:{}, todos:{}};
+let db = null, mode = "init", ready = false;
+let TAB = "today", VIEW = clamp(effToday());
+
+function defaults(d) {
+  const wd = dow(d), weekend = wd === 0 || wd === 6;
+  return {
+    mode: d === "2027-01-01" ? "min" : "full",
+    gym: weekend || wd === 3 ? "rest" : "morning",
+    intern: !weekend,
+    done: {}, extra: [], h: {be:0, dsa:0, oth:0}, n: 0, gymDone: false, contest: false,
+    log: {l:"", s:"", t:""}, timer: null
+  };
+}
+function day(d) {
+  const base = defaults(d), s = S.days[d] || {};
+  return Object.assign(base, clone(s), {h: Object.assign(base.h, s.h || {}), log: Object.assign(base.log, s.log || {})});
+}
+
+/* ---------- schedule ---------- */
+function blocks(d, st) {
+  const wd = dow(d), B = [], a = (s, e, l, c) => B.push({s, e, l, c});
+  if (wd === 0) {
+    a("08:00","09:30","LeetCode weekly contest","dsa");
+    a("09:30","10:30","Breakfast + upsolve one problem","life");
+    a("10:30","13:00","Backend block","be");
+    a("13:00","15:00","Lunch + rest","life");
+    a("15:00","16:30","Backend / SQL","be");
+    if (st.gym !== "rest") a("16:30","18:00","Gym","gym"); else a("16:30","18:30","Free time","life");
+    a("18:30","19:15","Weekly review + plan next week","oth");
+    a("19:30","21:00","Dinner & family","life");
+    a("21:30","22:15","DSA revision","dsa");
+    a("22:30","22:45","Daily log","oth");
+  } else if (wd === 6) {
+    a("08:30","09:00","Wake up + breakfast","life");
+    a("09:00","11:00","Backend block 1 (first hour: catch-up)","be");
+    a("11:00","11:20","Break","life");
+    a("11:20","13:00","Backend block 2","be");
+    a("13:00","14:30","Lunch + rest","life");
+    a("14:30","16:00","DSA (your plan)","dsa");
+    a("16:00","16:30","SQL practice","oth");
+    if (st.gym !== "rest") a("16:30","18:00","Gym","gym"); else a("16:30","18:30","Free time","life");
+    if (biweekly(d)) {
+      a("18:30","19:00","Concept notes","oth");
+      a("19:00","20:00","Early dinner & family","life");
+      a("20:00","21:30","LeetCode biweekly contest","dsa");
+    } else {
+      a("18:30","19:30","Concept notes / SQL","oth");
+      a("19:30","21:00","Dinner & family","life");
+      a("21:30","22:30","Fundamentals video","oth");
+    }
+    a("22:30","22:45","Daily log","oth");
+  } else {
+    const mg = st.gym === "morning", eg = st.gym === "evening";
+    if (mg) { a("07:30","09:00","Gym","gym"); a("09:00","10:15","Breakfast + get ready","life"); }
+    else { a("07:45","09:45","Backend deep work","be"); a("09:45","10:15","Breakfast + get ready","life"); }
+    if (st.intern) a("10:30","13:00","Internship","intern"); else a("10:30","13:00","Backend / project build","be");
+    a("13:00","14:30","Lunch + rest","life");
+    if (mg) { a("14:30","16:30","Backend deep work","be"); a("16:30","17:00","Break","life"); a("17:00","18:00","Backend practice","be"); a("18:00","19:30","DSA (your plan)","dsa"); }
+    else if (eg) { a("14:30","16:00","DSA (your plan)","dsa"); a("16:00","17:00","Backend practice","be"); a("17:15","18:45","Gym","gym"); }
+    else { a("14:30","16:30","Backend build","be"); a("16:30","17:00","Break","life"); a("17:00","18:30","DSA (your plan)","dsa"); a("18:30","19:00","SQL / concept notes","oth"); }
+    a("19:30","21:00","Dinner & family","life");
+    if (mg || eg) a("21:30","22:00","SQL / concept notes","oth");
+    a("22:00","22:15","Daily log","oth");
+  }
+  a("01:00","","Sleep","life");
+  return B;
+}
+function targets(d, st) {
+  if (st.mode === "min") return Object.assign({}, MIN_TARGET);
+  const t = {be:0, dsa:0, oth:0};
+  for (const b of blocks(d, st)) if (b.e && t[b.c] !== undefined) t[b.c] += toMin(b.e) - toMin(b.s);
+  return t;
+}
+const total = h => (h.be||0) + (h.dsa||0) + (h.oth||0);
+const counts = d => total(day(d).h) >= 105;
+const hasContest = d => dow(d) === 0 || biweekly(d);
+
+/* ---------- saving ---------- */
+const pend = {}, busy = {}, tmr = {};
+function save(path, getData) {
+  if (mode === "local") { lsSave(); return; }
+  pend[path] = getData;
+  clearTimeout(tmr[path]);
+  tmr[path] = setTimeout(() => flush(path), 450);
+  setStatus("Saving…");
+}
+async function flush(path) {
+  if (busy[path] || !pend[path]) return;
+  const g = pend[path]; delete pend[path]; busy[path] = true;
+  try {
+    const data = g();
+    if (data === null) await db.doc(path).delete(); else await db.doc(path).set(data);
+  } catch (e) {
+    if (e && e.code === "unavailable") { await new Promise(r => setTimeout(r, 800 + Math.random()*800)); if (!pend[path]) pend[path] = g; }
+    else toast(e && e.code === "quota_exceeded" ? "Storage is full, so this didn't save." : "Couldn't save that change. Try again.");
+  }
+  busy[path] = false;
+  if (pend[path]) flush(path);
+  else if (!Object.keys(pend).length && !Object.values(busy).some(Boolean)) setStatus("Synced", "ok");
+}
+const isPending = path => !!pend[path] || !!busy[path];
+function lsSave() { try { localStorage.setItem("study-tracker-v1", JSON.stringify(S)); } catch (e) {} }
+function lsLoad() { try { const x = JSON.parse(localStorage.getItem("study-tracker-v1")); if (x) { S.days = x.days || {}; S.todos = x.todos || {}; } } catch (e) {} }
+
+function setDay(d, fn) {
+  if (!ready) { toast("Still loading your saved data…"); render(); return; }
+  const st = day(d); fn(st); S.days[d] = st;
+  save("days/" + d, () => S.days[d]);
+  render();
+}
+
+/* ---------- rendering ---------- */
+function setStatus(t, k) { const el = $("status"); el.textContent = t; el.className = "status" + (k ? " " + k : ""); }
+let toastT;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
+
+function streak() {
+  let d = clamp(effToday()), n = 0;
+  if (effToday() < START) return 0;
+  if (!counts(d)) d = addDays(d, -1);
+  while (d >= START && d <= END && counts(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+function gymWeek(d) {
+  const wd = (dow(d) + 6) % 7; let c = 0;
+  for (let i = 0; i < 7; i++) { const x = addDays(d, i - wd); if (S.days[x] && S.days[x].gymDone) c++; }
+  return c;
+}
+
+function renderHeader() {
+  const t = effToday();
+  const left = Math.max(0, Math.round((parse("2027-01-04") - parse(t)) / 864e5));
+  $("title").textContent = VIEW === t ? "Today, " + nice(VIEW) : nice(VIEW);
+  $("chips").innerHTML =
+    `<span class="chip"><b>${streak()}</b> day streak</span>` +
+    `<span class="chip"><b>${gymWeek(VIEW)}/4</b> gym this week</span>` +
+    `<span class="chip"><b>${left}</b> days to college</span>`;
+  $("route").innerHTML = DATES.map(d => {
+    const cls = ["st"]; if (counts(d)) cls.push("done"); if (d === t) cls.push("today"); if (d === VIEW) cls.push("sel");
+    return `<button class="${cls.join(" ")}" data-go="${d}" aria-label="${nice(d)}" title="${nice(d)}"></button>`;
+  }).join("");
+}
+
+function seg(id, opts, cur, act) {
+  $(id).innerHTML = opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("");
+}
+
+function renderToday() {
+  const d = VIEW, st = day(d), p = PLAN.find(x => x.d === d);
+  $("dlabel").textContent = nice(d);
+  seg("segMode", [["full","Full"],["min","Minimum"]], st.mode, "mode");
+  seg("segGym", [["morning","Morning"],["evening","Evening"],["rest","Rest"]], st.gym, "gym");
+  seg("segIntern", [["true","On"],["false","Off"]], st.intern, "intern");
+  const wkend = dow(d) === 0 || dow(d) === 6;
+  $("segIntern").parentElement.style.display = wkend ? "none" : "";
+
+  const tg = targets(d, st);
+  $("banner").innerHTML = st.mode === "min"
+    ? `<div class="banner min">Minimum day: 1 h backend, 45 min DSA, then the daily log. Any slots work. A minimum day still counts.</div>`
+    : (hasContest(d) ? `<div class="banner">Contest today: ${dow(d) === 0 ? "weekly, 8:00 AM" : "biweekly, 8:00 PM"}. Reminders are in your Google Calendar.</div>` : "");
+
+  /* timeline */
+  const B = blocks(d, st), now = new Date(), isToday = d === effToday();
+  const nm = now.getHours()*60 + now.getMinutes() + (now.getHours() < 4 ? 1440 : 0);
+  $("tl").innerHTML = B.map(b => {
+    let cls = "c-" + b.c, pill = "";
+    if (isToday && b.e) {
+      const s = toMin(b.s), e = toMin(b.e);
+      if (nm >= e) cls += " past"; else if (nm >= s) { cls += " now"; pill = `<span class="pill">Now</span>`; }
+    }
+    const dur = b.e ? fm(toMin(b.e) - toMin(b.s)) : "";
+    return `<li class="${cls}"><time>${b.s}</time><span class="rail"></span><span class="what"><b>${esc(b.l)}${pill}</b>${dur ? `<small>${b.s}–${b.e} · ${dur}</small>` : ""}</span></li>`;
+  }).join("");
+  $("tlsum").textContent = "Study planned: " + fm(total(targets(d, Object.assign({}, st, {mode:"full"}))));
+
+  /* tasks */
+  const tasks = (p ? p.tasks.map((t, i) => ({t, id: "p" + i, done: !!st.done["p" + i], own: false})) : [])
+    .concat(st.extra.map((x, i) => ({t: x.t, id: "x" + i, done: !!x.done, own: true})));
+  const dn = tasks.filter(x => x.done).length;
+  $("taskTitle").textContent = p ? p.t : "Tasks";
+  $("taskCount").textContent = dn + " of " + tasks.length + " done";
+  $("taskBar").style.width = (tasks.length ? dn / tasks.length * 100 : 0) + "%";
+  $("tasks").innerHTML = tasks.map(x => `<li class="${x.done ? "done" : ""}"><input type="checkbox" id="tk-${x.id}" data-act="task" data-id="${x.id}" ${x.done ? "checked" : ""}><label for="tk-${x.id}">${esc(x.t)}</label>${x.own ? `<button class="x" data-act="deltask" data-id="${x.id}" aria-label="Delete task">×</button>` : ""}</li>`).join("");
+
+  /* hours */
+  $("hrsum").textContent = fm(total(st.h)) + " of " + fm(total(tg));
+  $("hrs").innerHTML = Object.keys(CATS).map(k => {
+    const v = st.h[k] || 0, t = tg[k] || 1;
+    return `<div class="hr c-${k}"><div class="top2"><span class="nm">${CATS[k]}</span><span class="val"><b>${fm(v)}</b> / ${fm(tg[k])}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, v / t * 100)}%"></i></div>
+      <div class="bs"><button class="sm" data-act="hrs" data-k="${k}" data-v="-15" aria-label="Remove 15 minutes of ${CATS[k]}">−15</button><button class="sm" data-act="hrs" data-k="${k}" data-v="15">+15</button><button class="sm" data-act="hrs" data-k="${k}" data-v="30">+30</button><button class="sm" data-act="hrs" data-k="${k}" data-v="60">+1h</button></div></div>`;
+  }).join("");
+  renderTimer();
+
+  /* counters */
+  const gymPlanned = st.gym !== "rest";
+  $("ctrs").innerHTML =
+    `<div class="ctr"><div class="k">DSA problems solved</div><div class="v"><button class="sm" data-act="n" data-v="-1" aria-label="One fewer problem">−</button><span class="n">${st.n}</span><button class="sm" data-act="n" data-v="1" aria-label="One more problem">+</button></div></div>` +
+    `<div class="ctr"><div class="k">Gym ${gymPlanned ? "(" + st.gym + ")" : "(rest day)"}</div><div class="v"><span class="n">${st.gymDone ? "Done" : "—"}</span><button class="tog" data-act="gymdone" aria-pressed="${st.gymDone}">${st.gymDone ? "✓ Went" : "Mark done"}</button></div></div>` +
+    (hasContest(d) ? `<div class="ctr"><div class="k">${dow(d) === 0 ? "Weekly" : "Biweekly"} contest</div><div class="v"><span class="n">${st.contest ? "Done" : "—"}</span><button class="tog" data-act="contest" aria-pressed="${st.contest}">${st.contest ? "✓ Gave it" : "Mark done"}</button></div></div>` : "");
+
+  /* log: never overwrite the field being typed in */
+  for (const [id, k] of [["logL","l"],["logS","s"],["logT","t"]]) {
+    const el = $(id); if (document.activeElement !== el && el.value !== st.log[k]) el.value = st.log[k];
+  }
+}
+
+function renderTimer() {
+  const d = VIEW, st = day(d), t = st.timer;
+  if (t) {
+    const sec = Math.floor((Date.now() - t.s) / 1000);
+    $("timer").innerHTML = `<span class="clock" id="clock">${pad(Math.floor(sec/3600))}:${pad(Math.floor(sec/60)%60)}:${pad(sec%60)}</span><span><b>${CATS[t.c]}</b> timer running</span><button class="btn" data-act="tstop" style="margin-left:auto">Stop and log it</button>`;
+  } else {
+    $("timer").innerHTML = `<span style="font-weight:700">Focus timer</span>` + Object.keys(CATS).map(k => `<button class="sm c-${k}" data-act="tstart" data-k="${k}" style="border-color:var(--c)">Start ${CATS[k].split(",")[0]}</button>`).join("");
+  }
+}
+
+function renderPlan() {
+  const t = effToday();
+  $("plan").innerHTML = WEEKS.map(w => `<div class="wk"><h2>Week ${w.w}: ${w.t}</h2><p class="mut">${w.p}</p><ol class="days">` +
+    PLAN.filter(p => p.w === w.w).map(p => {
+      const st = day(p.d), n = p.tasks.length + st.extra.length;
+      const dn = p.tasks.filter((_, i) => st.done["p" + i]).length + st.extra.filter(x => x.done).length;
+      const pct = n ? Math.round(dn / n * 100) : 0;
+      const tags = (dow(p.d) === 0 ? `<span class="tag">Weekly contest</span>` : "") + (biweekly(p.d) ? `<span class="tag">Biweekly contest</span>` : "") + (st.mode === "min" ? `<span class="tag" style="background:var(--amber);color:#1a1300">Minimum day</span>` : "");
+      return `<li class="${pct === 100 ? "full" : ""} ${p.d === t ? "today" : ""}" style="--wc:${w.c}"><span class="dot"></span>
+        <button class="card" data-go="${p.d}"><span class="dt">${nice(p.d)}${p.d === t ? " · today" : ""}</span><span class="tt" style="display:block">${esc(p.t)}</span>
+        <span class="meta" style="display:block">${tags}${dn}/${n} tasks · ${fm(total(st.h))} logged</span></button><span class="pct">${pct}%</span></li>`;
+    }).join("") + `</ol></div>`).join("");
+}
+
+function renderStats() {
+  const t = effToday(), past = DATES.filter(d => d <= t);
+  const sum = {be:0, dsa:0, oth:0}; let n = 0, done = 0, all = 0, gyms = 0, cont = 0, contAll = 0;
+  for (const d of DATES) {
+    const st = day(d), p = PLAN.find(x => x.d === d);
+    for (const k in sum) sum[k] += st.h[k] || 0;
+    n += st.n || 0; if (st.gymDone) gyms++;
+    all += p.tasks.length + st.extra.length;
+    done += p.tasks.filter((_, i) => st.done["p" + i]).length + st.extra.filter(x => x.done).length;
+    if (hasContest(d) && d <= t) { contAll++; if (st.contest) cont++; }
+  }
+  const counted = past.filter(counts).length;
+  const k = (key, nv, s) => `<div class="kpi"><div class="k">${key}</div><div class="n">${nv}</div><div class="s">${s}</div></div>`;
+  $("kpis").innerHTML =
+    k("Hours logged", fm(total(sum)), `${fm(sum.be)} backend · ${fm(sum.dsa)} DSA`) +
+    k("Days that counted", counted + "/" + past.length, "2 h or more logged") +
+    k("Streak", streak() + " days", "No zero days") +
+    k("Tasks done", all ? Math.round(done / all * 100) + "%" : "0%", `${done} of ${all} in the plan`) +
+    k("DSA problems", n, "Solved during the break") +
+    k("Gym sessions", gyms, `${gymWeek(clamp(t))} this week · target 4`) +
+    k("Contests", cont + "/" + contAll, "Given so far");
+  const max = Math.max(480, ...DATES.map(d => total(day(d).h)));
+  $("chart").innerHTML = `<div class="goal" style="bottom:${300 / max * 100}%"><span>5 h</span></div>` + DATES.map(d => {
+    const h = day(d).h;
+    return `<div class="col" title="${nice(d)}: ${fm(total(h))}">` + ["be","dsa","oth"].map(c => h[c] ? `<i class="c-${c}" style="height:${h[c] / max * 100}%"></i>` : "").join("") + `</div>`;
+  }).join("");
+  $("xl").innerHTML = DATES.map(d => `<span style="${d === t ? "color:var(--ink);font-weight:800" : ""}">${parse(d).getDate()}</span>`).join("");
+}
+
+function renderTodos() {
+  const items = Object.entries(S.todos).map(([id, x]) => Object.assign({id}, x))
+    .sort((a, b) => (a.done - b.done) || ((a.ts || 0) - (b.ts || 0)));
+  $("todos").innerHTML = items.map(x => `<li class="${x.done ? "done" : ""}"><input type="checkbox" id="td-${esc(x.id)}" data-act="todo" data-id="${esc(x.id)}" ${x.done ? "checked" : ""}><label for="td-${esc(x.id)}">${esc(x.text)}</label><button class="x" data-act="deltodo" data-id="${esc(x.id)}" aria-label="Delete">×</button></li>`).join("");
+  $("todoEmpty").hidden = items.length > 0;
+}
+
+function render() {
+  renderHeader();
+  for (const v of ["today","plan","stats","todo"]) $("v-" + v).hidden = v !== TAB;
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === TAB)));
+  if (TAB === "today") renderToday();
+  if (TAB === "plan") renderPlan();
+  if (TAB === "stats") renderStats();
+  if (TAB === "todo") renderTodos();
+}
+
+/* ---------- events ---------- */
+function setHash() { try { history.replaceState(null, "", "#" + TAB); } catch (e) {} }
+document.addEventListener("click", e => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) { TAB = tab.dataset.tab; setHash(); render(); const hd = document.querySelector("header"), y = hd.offsetTop + hd.offsetHeight; if (scrollY > y) scrollTo({top: y}); return; }
+  const go = e.target.closest("[data-go]");
+  if (go) { VIEW = go.dataset.go; TAB = "today"; setHash(); render(); scrollTo({top:0, behavior:"smooth"}); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act, v = b.dataset.v, d = VIEW;
+  if (act === "prev") { VIEW = clamp(addDays(VIEW, -1)); render(); return; }
+  if (act === "next") { VIEW = clamp(addDays(VIEW, 1)); render(); return; }
+  if (act === "backup") { navigator.clipboard.writeText(JSON.stringify(S, null, 1)).then(() => toast("Backup copied. Paste it somewhere safe."), () => toast("Couldn't copy here.")); return; }
+  if (act === "mode") return setDay(d, s => s.mode = v);
+  if (act === "gym") return setDay(d, s => s.gym = v);
+  if (act === "intern") return setDay(d, s => s.intern = v === "true");
+  if (act === "hrs") return setDay(d, s => s.h[b.dataset.k] = Math.max(0, (s.h[b.dataset.k] || 0) + Number(v)));
+  if (act === "n") return setDay(d, s => s.n = Math.max(0, (s.n || 0) + Number(v)));
+  if (act === "gymdone") return setDay(d, s => s.gymDone = !s.gymDone);
+  if (act === "contest") return setDay(d, s => s.contest = !s.contest);
+  if (act === "task") {
+    const id = b.dataset.id;
+    return setDay(d, s => { if (id[0] === "p") s.done[id] = b.checked; else s.extra[+id.slice(1)].done = b.checked; });
+  }
+  if (act === "deltask") return setDay(d, s => s.extra.splice(+b.dataset.id.slice(1), 1));
+  if (act === "tstart") {
+    for (const x of DATES) if (S.days[x] && S.days[x].timer) { toast("A timer is already running on " + nice(x) + "."); return; }
+    return setDay(d, s => s.timer = {c: b.dataset.k, s: Date.now()});
+  }
+  if (act === "tstop") return setDay(d, s => {
+    const m = Math.round((Date.now() - s.timer.s) / 60000);
+    s.h[s.timer.c] = (s.h[s.timer.c] || 0) + m; s.timer = null;
+    toast(m ? "Logged " + fm(m) + "." : "Under a minute, so nothing logged.");
+  });
+  if (act === "todo") {
+    if (!ready) { toast("Still loading your saved data…"); renderTodos(); return; }
+    const id = b.dataset.id; S.todos[id] = Object.assign({}, S.todos[id], {done: b.checked});
+    save("todos/" + id, () => S.todos[id] || null); renderTodos(); return;
+  }
+  if (act === "deltodo") {
+    if (!ready) { toast("Still loading your saved data…"); return; }
+    const id = b.dataset.id; delete S.todos[id]; save("todos/" + id, () => null); renderTodos(); return;
+  }
+  if (act === "cleardone") {
+    if (!ready) { toast("Still loading your saved data…"); return; }
+    for (const [id, x] of Object.entries(S.todos)) if (x.done) { delete S.todos[id]; save("todos/" + id, () => null); }
+    renderTodos();
+  }
+});
+
+$("taskForm").addEventListener("submit", e => {
+  e.preventDefault(); const t = $("taskIn").value.trim(); if (!t) return;
+  if (!ready) { toast("Still loading your saved data…"); return; }
+  setDay(VIEW, s => s.extra.push({t, done:false})); $("taskIn").value = "";
+});
+$("todoForm").addEventListener("submit", e => {
+  e.preventDefault(); const t = $("todoIn").value.trim(); if (!t) return;
+  if (!ready) { toast("Still loading your saved data…"); return; }
+  const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  S.todos[id] = {text: t, done: false, ts: Date.now()};
+  save("todos/" + id, () => S.todos[id] || null); $("todoIn").value = ""; renderTodos();
+});
+let logT;
+document.querySelectorAll(".log textarea").forEach(el => el.addEventListener("input", () => {
+  if (!ready) return;
+  const d = VIEW, k = el.dataset.k, val = el.value;
+  const st = day(d); st.log[k] = val; S.days[d] = st;
+  save("days/" + d, () => S.days[d]);
+  $("logSaved").textContent = "Saving…"; clearTimeout(logT); logT = setTimeout(() => $("logSaved").textContent = "Saved", 900);
+}));
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["today","plan","stats","todo"].includes(h)) { TAB = h; render(); } });
+setInterval(() => {
+  if (TAB !== "today") return;
+  if (day(VIEW).timer) renderTimer();
+}, 1000);
+setInterval(() => { if (TAB === "today" && document.activeElement?.tagName !== "TEXTAREA") renderToday(); }, 60000);
+
+/* ---------- data loading ---------- */
+function applyDays(snap) {
+  for (const doc of snap.docs) if (!isPending("days/" + doc.id)) S.days[doc.id] = clone(doc.data() || {});
+  for (const ch of snap.docChanges()) if (ch.type === "removed" && !isPending("days/" + ch.doc.id)) delete S.days[ch.doc.id];
+}
+function applyTodos(snap) {
+  const next = {};
+  for (const doc of snap.docs) next[doc.id] = clone(doc.data() || {});
+  for (const id of Object.keys(S.todos)) if (isPending("todos/" + id)) next[id] = S.todos[id];
+  for (const id of Object.keys(next)) if (isPending("todos/" + id) && !S.todos[id]) delete next[id];
+  S.todos = next;
+}
+function startLocal() {
+  mode = "local"; lsLoad(); ready = true;
+  setStatus("Saved on this device", "warn");
+  $("foot").textContent = "Running outside Claude, so data stays in this browser only.";
+  render();
+}
+async function boot(hot) {
+  if (hot && hot.tab) TAB = hot.tab;
+  if (hot && hot.view && DATES.includes(hot.view)) VIEW = hot.view;
+  if (hot && hot.td) $("todoIn").value = hot.td;
+  if (hot && hot.xt) $("taskIn").value = hot.xt;
+  const h = location.hash.slice(1); if (["today","plan","stats","todo"].includes(h)) TAB = h;
+  render();
+  if (!window.claude || !window.claude.use) { startLocal(); return; }
+  const slow = setTimeout(() => { if (!ready) setStatus("Can't reach your saved data yet", "warn"); }, 10000);
+  let d = null; try { d = await window.claude.use("db"); } catch (e) {}
+  if (!d) { clearTimeout(slow); startLocal(); return; }
+  db = d; mode = "db"; let gd = false, gt = false;
+  const check = () => { if (gd && gt && !ready) { ready = true; clearTimeout(slow); setStatus("Synced", "ok"); render(); } };
+  const fail = () => { clearTimeout(slow); setStatus("Sync stopped. Reload the page.", "warn"); };
+  db.collection("days").onSnapshot(s => { applyDays(s); if (!s.metadata.fromCache) { gd = true; check(); } render(); }, fail);
+  db.collection("todos").onSnapshot(s => { applyTodos(s); if (!s.metadata.fromCache) { gt = true; check(); } if (TAB === "todo") renderTodos(); }, fail);
+}
+window.claude?.hot?.snapshot?.(() => ({tab: TAB, view: VIEW, td: $("todoIn").value, xt: $("taskIn").value}));
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
